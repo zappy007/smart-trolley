@@ -1,0 +1,21 @@
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#f1f4f9;color:#18233a}
+.app{display:flex;min-height:100vh}aside{width:210px;background:#0f1d3a;color:#c9d3e8;padding:18px 12px}
+aside h1{color:#fff;margin:0;font-size:18px}aside small{font-size:10px;letter-spacing:1px}aside h4{font-size:10px;margin:18px 6px 6px;opacity:.6}
+aside a{display:block;padding:8px 10px;border-radius:6px;cursor:pointer}aside a.on{background:#2563c9;color:#fff}
+main{flex:1;padding:22px 28px}header{display:flex;justify-content:space-between;align-items:start}h2{margin:0}header p{margin:4px 0 16px;color:#5c6a85}
+.live{font-size:12px;color:#999}.live.ok{color:#2e9e5b}
+.tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:14px}
+.tile,section{background:#fff;border:1px solid #e1e6f0;border-radius:10px;padding:12px}.tile span{font-size:11px;color:#5c6a85}
+.tile b{display:block;font-size:28px;margin:4px 0}.tile small{font-size:11px;color:#7a869e}.tile.warn{background:#fff3ec;border-color:#f3c4a8}.tile.warn b{color:#d9480f}
+.grid{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:12px}h3{margin:0 0 10px;font-size:14px}h4{margin:14px 0 6px;font-size:12px}
+.donut{width:130px;height:130px;border-radius:50%;margin:8px auto;display:grid;place-items:center}
+.donut i{background:#fff;width:86px;height:86px;border-radius:50%;display:grid;place-content:center;text-align:center;font-style:normal;font-size:11px}.donut b{font-size:22px}
+.leg{font-size:12px}.leg u{display:inline-block;width:9px;height:9px;margin-right:6px}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}.bar span{width:80px}.bar div{flex:1;height:6px;background:#e6ebf5;border-radius:3px}.bar i{display:block;height:100%;border-radius:3px}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px}.kp b{display:block;font-size:20px}.red{color:#d93025}
+.chart{display:flex;gap:10px;height:130px;align-items:flex-end;margin-top:14px}.chart>div{flex:1;display:flex;align-items:flex-end;gap:2px;height:100%;position:relative}
+.chart i{flex:1;background:#2563c9;border-radius:2px 2px 0 0}.chart i.b2{background:#1a8f5a}.chart small{position:absolute;bottom:-16px;font-size:10px}
+.pill{background:#fde8e8;color:#d93025;font-size:11px;padding:2px 8px;border-radius:10px;margin-left:6px}
+.act{display:flex;gap:8px;align-items:center;border-bottom:1px solid #eef1f7;padding:7px 0}.act div{flex:1}.act small{display:block;color:#5c6a85;font-size:11px}
+.tag{font-size:9px;font-weight:700;padding:3px 6px;border-radius:10px;background:#fde8e8;color:#d93025}.tag.LOWSTOCK{background:#fff1d6;color:#b06a00}
+button{border:1px solid #c9d3e8;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
