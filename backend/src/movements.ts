@@ -34,7 +34,7 @@ export function movementRoutes(app: any, db: any) {
     if (!a) return reply.code(404).send({ error: 'Asset not found' });
     const open = await one(db, `SELECT *, round(extract(epoch FROM now()-expected_at)/60)::int late_min FROM movements WHERE asset_id=$1 AND status='in_transit' ORDER BY id DESC LIMIT 1`, [a.id]);
     const last = await all(db, 'SELECT id,departed_at,from_area,to_area,kind,departed_by,status FROM movements WHERE asset_id=$1 ORDER BY id DESC LIMIT 5', [a.id]);
-    const actions = a.status === 'in_transit' ? ['Confirm arrival', 'Report defect'] : READY.includes(a.status) ? ['Record departure', 'Verify load', 'Report defect'] : ['Report defect'];
+    const actions = a.status === 'in_transit' ? ['Confirm arrival', 'Report defect'] : a.status === 'in_use' ? ['Unload (empty)', 'Record departure', 'Report defect'] : READY.includes(a.status) ? ['Record departure', 'Verify load', 'Report defect'] : ['Report defect'];
     notify(['scans']);
     return { asset: a, open, last, actions };
   });

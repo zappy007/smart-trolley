@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLive } from './live';
+import Tabs from './Tabs';
 
 const hm = (t: string) => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
 
@@ -23,6 +24,7 @@ export default function Outbound() {
   const pct = chk?.capacityPct ?? 0;
   return (<>
     <header><div><span className="eyebrow">04 — Operate</span><h2>Outbound · record departure</h2><p>Scan, check the load, pick a destination. Plant rules are checked before release.</p></div></header>
+    <Tabs at="move" />
     <div className="two">
       <section><h3>Record departure</h3>
         <label>Trolley / bin ID</label><input value={f.asset_id} onChange={(e) => set('asset_id', e.target.value.toUpperCase())} placeholder="TR-0003" />

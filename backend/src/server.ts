@@ -5,6 +5,7 @@ import { seed } from './seed.ts';
 import { addSocket, clients, notify, version } from './bus.ts';
 import { movementRoutes } from './movements.ts';
 import { ensureRefData } from './seed.ts';
+import { inboundRoutes } from './inbound.ts';
 import { overview } from './overview.ts';
 import fstatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -27,6 +28,7 @@ app.get('/api/overview', async () => {
 
 await ensureRefData(db);
 movementRoutes(app, db);
+inboundRoutes(app, db);
 
 app.get('/ws', { websocket: true }, (socket) => { addSocket(socket); socket.send(JSON.stringify({ type: 'hello' })); });
 

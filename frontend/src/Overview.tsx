@@ -1,7 +1,7 @@
 import { useLive } from './live';
 
-const Tile = ({ label, n, sub, warn }: { label: string; n: number | string; sub: string; warn?: boolean }) => (
-  <div className={'tile' + (warn ? ' warn' : '')}><span>{label}</span><b>{n}</b><small>{sub}</small></div>
+const Tile = ({ label, n, sub, warn, c }: { label: string; n: number | string; sub: string; warn?: boolean; c?: string }) => (
+  <div className={'tile' + (warn ? ' warn' : '')}><span>{label}</span><b style={c ? { color: c } : undefined}>{n}</b><small>{sub}</small></div>
 );
 
 export default function Overview() {
@@ -15,11 +15,11 @@ export default function Overview() {
     <header><div><span className="eyebrow">01 — Monitor</span><h2>Plant overview</h2><p>Live trolley and bin status, movement performance and operational alerts.</p></div></header>
     <div className="tiles">
       <Tile label="Total trolleys / bins" n={d.totals.total} sub={`${d.totals.active} active · ${d.totals.inactive} inactive`} />
-      <Tile label="Available" n={t.available} sub="Empty, ready to allocate" />
-      <Tile label="In use" n={t.in_use} sub="Loaded at a plant location" />
-      <Tile label="In transit" n={t.in_transit} sub="Awaiting physical receipt" />
+      <Tile c="var(--c1)" label="Available" n={t.available} sub="Empty, ready to allocate" />
+      <Tile c="var(--c2)" label="In use" n={t.in_use} sub="Loaded at a plant location" />
+      <Tile c="var(--c3)" label="In transit" n={t.in_transit} sub="Awaiting physical receipt" />
       <Tile label="Overdue" n={t.overdue} sub="Past expected time" warn={t.overdue > 0} />
-      <Tile label="Maintenance" n={t.maintenance} sub="Repair / PM" />
+      <Tile c="var(--c4)" label="Maintenance" n={t.maintenance} sub="Repair / PM" />
       <Tile label="No movement 48 h" n={t.no_movement_48h} sub="Check in Trolley fleet" />
     </div>
     <div className="grid">

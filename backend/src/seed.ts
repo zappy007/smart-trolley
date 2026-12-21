@@ -68,5 +68,8 @@ export async function ensureRefData(q: Q) {
   await q.query(`INSERT INTO routes(from_area,to_area,allowed,needs_approval,travel_min)
     SELECT f.id, t.id, TRUE, t.kind='external', 15 + (length(t.id) % 4) * 5 FROM areas f, areas t
     WHERE f.id<>t.id AND f.kind<>'external' ON CONFLICT DO NOTHING`);
+  for (const [c, l, k, v] of [['RJ-Q01','Short quantity','Q','minor'],['RJ-Q02','Excess quantity','Q','minor'],['RJ-Q11','Batch / quality doubt','Q','major'],['RJ-Q12','Visual quality doubtful','Q','major'],
+      ['RJ-P01','Wrong part','P','major'],['RJ-R01','Wrong destination','R','major'],['RJ-T01','Wheel damaged','T','major'],['RJ-T02','Brake not holding','T','critical'],['RJ-B01','Bin cracked','B','major'],['RJ-B02','Dirty bin','B','minor']])
+    await q.query('INSERT INTO rejection_codes VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [c, l, k, v]);
   await q.query(`UPDATE routes SET allowed=FALSE WHERE from_area='STORES' AND to_area='FG'`);
 }

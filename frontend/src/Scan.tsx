@@ -28,7 +28,7 @@ export default function Scan() {
         <p>{a.subtype} · capacity {a.capacity} · tag {a.tag}</p>
         {o && <p className={o.late_min > 0 ? 'red' : ''}>{o.from_area} → {o.to_area} · expected {ago(o.expected_at)}{o.late_min > 0 ? ` · overdue ${o.late_min} min` : ''}</p>}
         <p>Load {a.load_qty} / {a.capacity}{a.part_no ? ` · ${a.part_no}` : ''}{a.batch ? ` · ${a.batch}` : ''} · at {a.area_id}</p>
-        <div className="row">{card.actions.map((x: string) => <button key={x} onClick={() => x === 'Record departure' && (location.hash = 'move')}>{x}</button>)}</div>
+        <div className="row">{card.actions.map((x: string) => <button key={x} onClick={async () => { if (x === 'Record departure') location.hash = 'move'; if (x === 'Confirm arrival') location.hash = 'inbound'; if (x.startsWith('Unload')) { await fetch(`/api/assets/${a.id}/unload`, { method: 'POST' }); find(a.id); } }}>{x}</button>)}</div>
         <h4>Last movements</h4>
         <table><tbody>{card.last.map((m: any) => (<tr key={m.id}><td>{m.departed_at ? ago(m.departed_at) : '—'}</td><td>{m.from_area} → {m.to_area}</td><td>{m.departed_by}</td><td>{m.status}</td></tr>))}</tbody></table>
       </>)}</section>
