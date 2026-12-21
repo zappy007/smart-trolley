@@ -11,7 +11,9 @@ let timer: NodeJS.Timeout | null = null;
 export const addSocket = (s: any) => { sockets.add(s); s.on('close', () => sockets.delete(s)); };
 export const clients = () => sockets.size;
 
+export let version = 0;
 export function notify(topics: string[]) {
+  version++;
   topics.forEach((t) => pending.add(t));
   if (timer) return;
   timer = setTimeout(() => {

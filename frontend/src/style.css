@@ -19,3 +19,12 @@ main{flex:1;padding:22px 28px}header{display:flex;justify-content:space-between;
 .act{display:flex;gap:8px;align-items:center;border-bottom:1px solid #eef1f7;padding:7px 0}.act div{flex:1}.act small{display:block;color:#5c6a85;font-size:11px}
 .tag{font-size:9px;font-weight:700;padding:3px 6px;border-radius:10px;background:#fde8e8;color:#d93025}.tag.LOWSTOCK{background:#fff1d6;color:#b06a00}
 button{border:1px solid #c9d3e8;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+aside a.dim{opacity:.4;cursor:default}aside a{text-decoration:none;color:inherit}
+.two{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}label{display:block;font-size:11px;color:#5c6a85;margin:10px 0 3px}
+input,select{width:100%;padding:8px;border:1px solid #c9d3e8;border-radius:6px;font:inherit}.row{display:flex;gap:8px;margin-top:10px;align-items:end}.row>div{flex:1}
+button.pri{background:#2563c9;color:#fff;border:0;padding:8px 14px}button:disabled{opacity:.4;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 4px;border-bottom:1px solid #eef1f7;text-align:left}tr.click{cursor:pointer}tr.click:hover{background:#f5f8ff}
+.muted{color:#7a869e}.pill{font-size:10px;padding:2px 8px;border-radius:10px;background:#e8eefb;color:#2563c9;margin-left:4px}
+.pill.st-in_transit,.pill.st-received,.pill.st-available{background:#e3f5ea;color:#1f7a45}.pill.st-overdue,.pill.st-ng{background:#fde8e8;color:#d93025}.pill.st-awaiting_approval{background:#fff1d6;color:#b06a00}
+.rule{font-size:12px;padding:5px 8px;border-radius:6px;margin:3px 0;background:#f4f7fb}.rule b{display:inline-block;width:52px}.rule.PASS b{color:#1f7a45}.rule.WARN{background:#fff6e0}.rule.WARN b{color:#b06a00}.rule.BLOCK{background:#fde8e8}.rule.BLOCK b{color:#d93025}
+.cap{margin-top:10px}.cap div{height:7px;border-radius:4px}.cap{background:#e6ebf5;border-radius:4px}.cap small{display:block;margin-top:8px}

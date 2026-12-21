@@ -1,4 +1,4 @@
-import { initDb, all, one } from './db.ts';
+import { initDb, all, one, Q } from './db.ts';
 
 // deterministic RNG so the demo data is the same every run
 let s = 42; const rnd = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
@@ -60,3 +60,13 @@ export async function seed(force = false) {
 }
 
 if (process.argv[1].endsWith('seed.ts')) { const db = await seed(true); console.log('seeded', (await one(db, 'SELECT count(*)::int c FROM assets')).c, 'assets'); await db.close(); }
+
+/** Safe to run on every start (also upgrades an already-deployed database). */
+export async function ensureRefData(q: Q) {
+  await q.query(`INSERT INTO areas(id,name,kind,sort) VALUES('DISPATCH','Dispatch (outside)','external',99) ON CONFLICT DO NOTHING`);
+  for (const [p, c] of [['P-4471','Sub-assembly'],['P-3302','Finished goods'],['P-2210','Raw material']]) await q.query('UPDATE products SET category=$2 WHERE part_no=$1', [p, c]);
+  await q.query(`INSERT INTO routes(from_area,to_area,allowed,needs_approval,travel_min)
+    SELECT f.id, t.id, TRUE, t.kind='external', 15 + (length(t.id) % 4) * 5 FROM areas f, areas t
+    WHERE f.id<>t.id AND f.kind<>'external' ON CONFLICT DO NOTHING`);
+  await q.query(`UPDATE routes SET allowed=FALSE WHERE from_area='STORES' AND to_area='FG'`);
+}
