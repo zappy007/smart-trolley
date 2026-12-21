@@ -12,7 +12,7 @@ export default function Scan() {
   };
   const a = card?.asset, o = card?.open;
   return (<>
-    <header><div><h2>Scan trolley / bin</h2><p>Identify an asset by its QR label, RFID tag or permanent ID.</p></div></header>
+    <header><div><span className="eyebrow">03 — Operate</span><h2>Scan trolley / bin</h2><p>Identify an asset by its QR label, RFID tag or permanent ID.</p></div></header>
     <div className="two">
       <section><h3>Scan</h3>
         <label>Trolley / bin ID</label>
