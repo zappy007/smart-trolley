@@ -140,3 +140,7 @@ label.inl{display:flex;align-items:center;gap:6px;margin:0;font-size:11px}label.
 .apcard{border:1px solid var(--border);border-left:3px solid var(--accent);padding:12px 14px;margin-bottom:10px;border-radius:var(--r)}.apcard p{margin:8px 0}.link{cursor:pointer;color:var(--accent)}
 .chk.sw{align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--border)}.chk.sw small{display:block;margin-top:2px}.dayrow{margin:6px 0}.dayrow span{width:90px;font-size:12px;color:var(--muted)}.dayrow .pbar{flex:1}.cap.bad{border-color:var(--danger)}
 select[multiple]{min-height:0;padding:2px}
+
+.camwrap{aspect-ratio:3/4;max-height:70vh}
+
+.zoomrow{display:flex;align-items:center;gap:12px;margin:0 0 8px}.zoomrow input{flex:1;min-height:0}.zoomrow b{width:44px;text-align:right}
