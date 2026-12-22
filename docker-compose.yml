@@ -1,0 +1,25 @@
+# Production-style stack on any server:  docker compose up -d --build
+# Edit the values marked CHANGE before real use.
+services:
+  app:
+    build: .
+    ports: ["10000:10000"]
+    environment:
+      DATABASE_URL: postgres://trolley:CHANGE-db-password@db:5432/trolley
+      AUTH_SECRET: CHANGE-long-random-string
+      DEMO_MODE: "0"          # 0 = no demo accounts / reset button
+      SEED_DEMO: "0"          # 0 = start empty, load your data via Data import
+      ADMIN_PIN: CHANGE-1234  # first admin login: user "admin"
+      INGEST_API_KEY: CHANGE-reader-key
+      TZ: Asia/Kolkata        # plant time zone, shifts depend on it
+      # REDIS_URL: redis://redis:6379   # only when running several app containers
+    depends_on: [db]
+    restart: unless-stopped
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: trolley, POSTGRES_PASSWORD: CHANGE-db-password, POSTGRES_DB: trolley }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    restart: unless-stopped
+  # redis:
+  #   image: redis:7
+volumes: { pgdata: {} }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLive } from './live';
 import Tabs from './Tabs';
+import { jpost, fmt } from './api';
+import { Header } from './ui';
 
 const hm = (t: string) => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
 
@@ -12,18 +14,17 @@ export default function Outbound() {
   const set = (k: string, v: string) => setF((p: any) => ({ ...p, [k]: v }));
   useEffect(() => {
     if (!f.asset_id) return setChk(null);
-    const t = setTimeout(() => fetch('/api/outbound/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(f) }).then((r) => r.json()).then(setChk), 300);
+    const t = setTimeout(() => jpost('/api/outbound/check', f).then((r) => setChk(r.data)), 300);
     return () => clearTimeout(t);
   }, [f]);
   const submit = async () => {
-    const r = await fetch('/api/outbound', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...f, by: 'operator' }) });
-    const d = await r.json(); setMsg(r.ok ? (d.status === 'awaiting_approval' ? 'Sent for approval' : `${d.asset_id} departed`) : d.error);
+    const r = await jpost('/api/outbound', f), d = r.data; setMsg(r.queued ? d.error : r.ok ? (d.status === 'awaiting_approval' ? 'Sent for approval' : `${d.asset_id} departed`) : d.error);
     if (r.ok) setF({ asset_id: '', to_area: '', part_no: '', batch: '', qty: '' });
   };
-  const approve = (id: number) => fetch(`/api/movements/${id}/approve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const approve = async (id: number) => { const r = await jpost(`/api/movements/${id}/approve`); if (!r.ok) setMsg(r.data.error); };
   const pct = chk?.capacityPct ?? 0;
   return (<>
-    <header><div><span className="eyebrow">04 — Operate</span><h2>Outbound · record departure</h2><p>Scan, check the load, pick a destination. Plant rules are checked before release.</p></div></header>
+    <Header eyebrow="04 — Operate" title="Outbound · record departure" sub="Scan, check the load, pick a destination. Plant rules are checked before release." />
     <Tabs at="move" />
     <div className="two">
       <section><h3>Record departure</h3>

@@ -1,4 +1,6 @@
 import { useLive } from './live';
+import { go } from './api';
+import { Bar, Header } from './ui';
 
 const Tile = ({ label, n, sub, warn, c }: { label: string; n: number | string; sub: string; warn?: boolean; c?: string }) => (
   <div className={'tile' + (warn ? ' warn' : '')}><span>{label}</span><b style={c ? { color: c } : undefined}>{n}</b><small>{sub}</small></div>
@@ -22,6 +24,13 @@ export default function Overview() {
       <Tile c="var(--c4)" label="Maintenance" n={t.maintenance} sub="Repair / PM" />
       <Tile label="No movement 48 h" n={t.no_movement_48h} sub="Check in Trolley fleet" />
     </div>
+    <div className="ops">
+      <div className="opc" onClick={() => go('kanban')}><span>QC hold</span><b>{d.ops.hold}</b><small>loads waiting for a decision</small></div>
+      <div className="opc" onClick={() => go('ng')}><span>Awaiting acceptance</span><b>{d.ops.acceptance}</b><small>repaired, to be accepted</small></div>
+      <div className="opc" onClick={() => go('ng')}><span>Open repairs</span><b>{d.ops.open_ng}</b><small className={d.ops.breached ? 'red' : ''}>{d.ops.breached} past SLA</small></div>
+      <div className="opc" onClick={() => go('maint')}><span>PM overdue</span><b className={d.ops.pm_overdue ? 'red' : ''}>{d.ops.pm_overdue}</b><small>preventive maintenance</small></div>
+      <div className="opc" onClick={() => go('health')}><span>Health check · shift {d.ops.shift}</span><b>{d.ops.health.total ? Math.round((d.ops.health.done / d.ops.health.total) * 100) : 0}%</b><Bar pct={d.ops.health.total ? (d.ops.health.done / d.ops.health.total) * 100 : 0} /><small>{d.ops.health.done} of {d.ops.health.total} · target {d.ops.target}</small></div>
+    </div>
     <div className="grid">
       <section><h3>Trolley availability</h3>
         <div className="donut" style={{ background: `conic-gradient(${grad})` }}><i><b>{d.totals.active}</b>active</i></div>
@@ -35,7 +44,7 @@ export default function Overview() {
         <div className="chart">{m.hourly.map((h: any) => (<div key={h.h}><i style={{ height: (h.requested / max) * 100 + '%' }} /><i className="b2" style={{ height: (h.received / max) * 100 + '%' }} /><small>{h.h}</small></div>))}</div>
       </section>
       <section><h3>Action centre <span className="pill">{d.actions.length} open</span></h3>
-        {d.actions.map((a: any, i: number) => (<div key={i} className="act"><span className={'tag ' + a.tag.replace(' ', '')}>{a.tag}</span><div><b>{a.title}</b><small>{a.text}</small></div><button>{a.button}</button></div>))}
+        {d.actions.map((a: any, i: number) => (<div key={i} className="act"><span className={'tag ' + a.tag.replace(' ', '')}>{a.tag}</span><div><b>{a.title}</b><small>{a.text}</small></div><button onClick={() => go(a.go || 'scan')}>{a.button}</button></div>))}
         {!d.actions.length && <p>All clear.</p>}
       </section>
     </div>

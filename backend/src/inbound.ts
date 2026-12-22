@@ -1,5 +1,6 @@
 import { all, one, Q } from './db.ts';
 import { notify } from './bus.ts';
+import { who } from './util.ts';
 
 const day = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 type R = { level: 'PASS' | 'WARN' | 'FAIL'; text: string; judgement?: string; code?: string };
@@ -46,7 +47,7 @@ export function inboundRoutes(app: any, db: any) {
   });
   app.post('/api/inbound/confirm', async (req: any, reply: any) => {
     const b = req.body, r = await receiptChecks(db, b); if (!r) return reply.code(404).send({ error: 'Movement not found' });
-    const m = r.movement, j = b.judgement || r.suggestion.judgement, code = b.code || r.suggestion.code || null, by = b.by || 'receiver';
+    const m = r.movement, j = b.judgement || r.suggestion.judgement, code = b.code || r.suggestion.code || null, by = who(req);
     if (m.status !== 'in_transit') return reply.code(409).send({ error: 'Already received' });
     if (j !== 'accept' && !code) return reply.code(422).send({ error: 'A deviation / rejection code is required' });
     const assetFault = j === 'reject' && /^RJ-[TB]/.test(code || '');

@@ -1,13 +1,15 @@
 import { all, one, Q } from './db.ts';
 import { notify } from './bus.ts';
+import { who, startOfDay } from './util.ts';
 
 // which trolley types may carry which product category (plant rule; becomes editable later)
-const COMPAT: Record<string, string[]> = { Kitting: ['Sub-assembly', 'Raw material'], 'WIP rack': ['Sub-assembly', 'Finished goods'], 'FG cart': ['Finished goods'], Bin: ['Sub-assembly', 'Raw material', 'Finished goods'] };
 const READY = ['available', 'kitting', 'in_use', 'returning'];
-const day = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const _d = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
 export async function checkRules(q: Q, b: any) {
   const a = await one(q, 'SELECT * FROM assets WHERE id=$1', [b.asset_id]);
+  const COMPAT: Record<string, string[]> = (await one(q, `SELECT value FROM settings WHERE key='compat'`))?.value || {};
+  const cap = Number((await one(q, `SELECT value FROM settings WHERE key='capacity_warn_pct'`))?.value ?? 90);
   const res: { level: 'PASS' | 'WARN' | 'BLOCK'; text: string }[] = [];
   if (!a) return { results: [{ level: 'BLOCK', text: 'Unknown trolley / bin ID' }], block: true };
   const route = await one(q, 'SELECT * FROM routes WHERE from_area=$1 AND to_area=$2', [a.area_id, b.to_area]);
@@ -19,7 +21,7 @@ export async function checkRules(q: Q, b: any) {
   if (prod) res.push((COMPAT[a.subtype] || []).includes(prod.category) ? { level: 'PASS', text: `Type “${a.subtype}” is compatible with “${prod.category}”` } : { level: 'BLOCK', text: `Type “${a.subtype}” cannot carry “${prod.category}”` });
   const pct = Math.round(((Number(b.qty) || 0) / a.capacity) * 100);
   if (pct > 100) res.push({ level: 'BLOCK', text: `Over capacity: ${b.qty} of ${a.capacity}` });
-  else if (pct > 90) res.push({ level: 'WARN', text: 'Capacity above 90%. Check the load is secure' });
+  else if (pct > cap) res.push({ level: 'WARN', text: `Capacity above ${cap}%. Check the load is secure` });
   const mins = route?.travel_min ?? 20;
   return { results: res, block: res.some((r) => r.level === 'BLOCK'), needsApproval: !!route?.needs_approval, capacityPct: pct, travelMin: mins,
            expectedAt: new Date(Date.now() + mins * 60000).toISOString(), asset: a };
@@ -40,7 +42,7 @@ export function movementRoutes(app: any, db: any) {
   });
   app.get('/api/scans/recent', async () => ({
     recent: await all(db, `SELECT s.asset_id, s.ok, s.at, a.status, a.area_id FROM scans s LEFT JOIN assets a ON a.id=s.asset_id ORDER BY s.id DESC LIMIT 6`),
-    today: await one(db, `SELECT count(*)::int total, count(*) FILTER (WHERE NOT ok)::int failed FROM scans WHERE at >= $1`, [day()]),
+    today: await one(db, `SELECT count(*)::int total, count(*) FILTER (WHERE NOT ok)::int failed FROM scans WHERE at >= $1`, [startOfDay()]),
   }));
 
   // Screen 04: outbound
@@ -54,23 +56,23 @@ export function movementRoutes(app: any, db: any) {
     const m = await one(db, `INSERT INTO movements(asset_id,kind,from_area,to_area,to_detail,part_no,batch,qty,status,departed_at,expected_at,departed_by,rule_results)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       [a.id, c.needsApproval ? 'external' : 'internal', a.area_id, b.to_area, b.to_detail || null, b.part_no || null, b.batch || null, Number(b.qty) || 0, st,
-       wantApproval ? null : new Date(), c.expectedAt, b.by || 'operator', JSON.stringify(c.results)]);
+       wantApproval ? null : new Date(), c.expectedAt, who(req), JSON.stringify(c.results)]);
     if (!wantApproval) await depart(db, m);
     notify(['assets', 'movements']);
     return m;
   });
   app.post('/api/movements/:id/approve', async (req: any, reply: any) => {
-    const m = await one(db, `UPDATE movements SET status='in_transit', departed_at=now(), approved_by=$2 WHERE id=$1 AND status='awaiting_approval' RETURNING *`, [req.params.id, req.body?.by || 'supervisor']);
+    const m = await one(db, `UPDATE movements SET status='in_transit', departed_at=now(), approved_by=$2 WHERE id=$1 AND status='awaiting_approval' RETURNING *`, [req.params.id, who(req)]);
     if (!m) return reply.code(404).send({ error: 'Nothing to approve' });
     await depart(db, m); notify(['assets', 'movements']); return m;
   });
   app.get('/api/outbound/today', async () => {
     const rows = await all(db, `SELECT m.id, m.asset_id, m.to_area, m.expected_at, m.status, m.qty,
         CASE WHEN m.status='in_transit' AND m.expected_at < now() THEN 'overdue' ELSE m.status END shown
-      FROM movements m WHERE m.departed_at >= $1 OR m.status IN ('awaiting_approval','draft') ORDER BY coalesce(m.departed_at, m.created_at) DESC LIMIT 30`, [day()]);
+      FROM movements m WHERE m.departed_at >= $1 OR m.status IN ('awaiting_approval','draft') ORDER BY coalesce(m.departed_at, m.created_at) DESC LIMIT 30`, [startOfDay()]);
     const c = await one(db, `SELECT count(*) FILTER (WHERE departed_at IS NOT NULL)::int sent, count(*) FILTER (WHERE status='received')::int received,
         count(*) FILTER (WHERE status='in_transit' AND expected_at < now())::int overdue, count(*) FILTER (WHERE status='awaiting_approval')::int waiting
-      FROM movements WHERE departed_at >= $1 OR status='awaiting_approval'`, [day()]);
+      FROM movements WHERE departed_at >= $1 OR status='awaiting_approval'`, [startOfDay()]);
     return { rows, ...c };
   });
 }

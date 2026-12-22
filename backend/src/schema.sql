@@ -124,3 +124,8 @@ CREATE TABLE IF NOT EXISTS uploads (
   id SERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), dataset TEXT NOT NULL, filename TEXT,
   by_user TEXT, rows_total INT, rows_ok INT, rows_failed INT, errors JSONB
 );
+
+CREATE TABLE IF NOT EXISTS idempotency (key TEXT PRIMARY KEY, status INT NOT NULL, body TEXT, at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS ingest_events (event_id TEXT PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS ev_type_idx ON events(type, at DESC);
+CREATE INDEX IF NOT EXISTS mov_to_idx ON movements(to_area, status);

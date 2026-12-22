@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLive } from './live';
 import Tabs from './Tabs';
+import { jpost } from './api';
+import { Header } from './ui';
 
 const hm = (t: string) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const J = [['accept', 'Accept', 'All checks pass'], ['deviation', 'Accept with deviation', 'Use load, record issue'], ['hold', 'Hold', 'Quarantine until QC decides'], ['reject', 'Reject', 'Return to sender']];
@@ -14,19 +16,19 @@ export default function Inbound() {
   const pick = (m: any) => { setSel(m); setF({ counted_qty: m.qty, scanned_part: m.part_no || '', scanned_batch: m.batch || '', condition_ok: true, visual_ok: true, at_area: m.to_area }); setMsg(''); setCode(''); setRem(''); };
   useEffect(() => {
     if (!sel) return setChk(null);
-    const t = setTimeout(() => fetch('/api/inbound/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ movement_id: sel.id, ...f }) })
-      .then((r) => r.json()).then((d) => { setChk(d); setJ(d.suggestion.judgement); setCode(d.suggestion.code || ''); }), 250);
+    const t = setTimeout(() => jpost('/api/inbound/check', { movement_id: sel.id, ...f })
+      .then((r) => r.data).then((d) => { setChk(d); setJ(d.suggestion.judgement); setCode(d.suggestion.code || ''); }), 250);
     return () => clearTimeout(t);
   }, [sel, f]);
   const confirm = async () => {
-    const r = await fetch('/api/inbound/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ movement_id: sel.id, ...f, judgement: j, code, remarks: rem, by: 'receiver' }) });
-    const d = await r.json(); setMsg(r.ok ? `${sel.asset_id}: ${d.judgement}${d.code ? ' · ' + d.code : ''}${d.assetFault ? ' · repair ticket opened' : ''}` : d.error);
+    const r = await jpost('/api/inbound/confirm', { movement_id: sel.id, ...f, judgement: j, code, remarks: rem }), d = r.data;
+    setMsg(r.queued ? d.error : r.ok ? `${sel.asset_id}: ${d.judgement}${d.code ? ' · ' + d.code : ''}${d.assetFault ? ' · repair ticket opened' : ''}` : d.error);
     if (r.ok) setSel(null);
   };
   const set = (k: string, v: any) => setF((p: any) => ({ ...p, [k]: v }));
   const jd = arr?.judged;
   return (<>
-    <header><div><span className="eyebrow">05 — Operate</span><h2>Inbound · receipt &amp; judgement</h2><p>Scan what arrives, run the receipt checks in order, and confirm one of four judgements.</p></div></header>
+    <Header eyebrow="05 — Operate" title="Inbound · receipt & judgement" sub="Scan what arrives, run the receipt checks in order, and confirm one of four judgements." />
     <Tabs at="inbound" />
     <div className="two">
       <section><h3>Arriving {arr && <span className="pill">{arr.awaiting} waiting</span>}</h3>
