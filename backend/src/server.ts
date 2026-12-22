@@ -19,6 +19,7 @@ import { ticketRoutes, generatePm } from './tickets.ts';
 import { reportRoutes } from './reports.ts';
 import { uploadRoutes } from './upload.ts';
 import { ingestRoutes } from './ingest.ts';
+import { masterRoutes } from './masters.ts';
 import { settingsRoutes } from './settings.ts';
 
 const db = await seed();
@@ -45,7 +46,7 @@ app.get('/api/overview', async () => {
   cache = { at: Date.now(), ver: version, v: await overview(db) }; return cache.v;
 });
 movementRoutes(app, db); inboundRoutes(app, db); assetRoutes(app, db); healthRoutes(app, db); ticketRoutes(app, db);
-reportRoutes(app, db); uploadRoutes(app, db); ingestRoutes(app, db); settingsRoutes(app, db);
+reportRoutes(app, db); uploadRoutes(app, db); ingestRoutes(app, db); settingsRoutes(app, db); masterRoutes(app, db);
 
 app.post('/api/admin/reset-demo', async (_, reply) => {
   if (!DEMO) return reply.code(403).send({ error: 'Disabled outside demo mode' });

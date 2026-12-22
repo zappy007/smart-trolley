@@ -2,7 +2,7 @@ import { all, one } from './db.ts';
 import { notify } from './bus.ts';
 import { num } from './util.ts';
 
-const NUMS = ['qty_tolerance_pct', 'qty_reject_pct', 'capacity_warn_pct', 'no_move_hours', 'in_transit_limit'], OBJS = ['kanban_limits', 'compat', 'sla_hours'];
+const NUMS = ['qty_tolerance_pct', 'qty_reject_pct', 'capacity_warn_pct', 'no_move_hours', 'in_transit_limit'], OBJS = ['kanban_limits', 'compat', 'sla_hours'], BOOLS = ['enforce_routes', 'enforce_compat', 'restrict_location'];
 export async function getSettings(q: any) { return Object.fromEntries((await all(q, 'SELECT key,value FROM settings')).map((r) => [r.key, r.value])); }
 
 export function settingsRoutes(app: any, db: any) {
@@ -13,7 +13,8 @@ export function settingsRoutes(app: any, db: any) {
       if (NUMS.includes(k) && !(Number.isFinite(Number(v)) && Number(v) >= 0)) return reply.code(422).send({ error: `${k} must be a number ≥ 0` });
       if (k === 'health_target' && !/^\d\d:\d\d$/.test(String(v))) return reply.code(422).send({ error: 'health_target must be HH:MM' });
       if (OBJS.includes(k) && (typeof v !== 'object' || !v)) return reply.code(422).send({ error: `${k} must be an object` });
-      if (![...NUMS, ...OBJS, 'health_target', 'plant_name'].includes(k)) return reply.code(422).send({ error: `Unknown setting ${k}` });
+      if (BOOLS.includes(k) && typeof v !== 'boolean') return reply.code(422).send({ error: `${k} must be true or false` });
+      if (![...NUMS, ...OBJS, ...BOOLS, 'health_target', 'plant_name'].includes(k)) return reply.code(422).send({ error: `Unknown setting ${k}` });
       await db.query('INSERT INTO settings VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2', [k, JSON.stringify(NUMS.includes(k) ? num(v) : v)]);
     }
     notify(['settings']); return getSettings(db);

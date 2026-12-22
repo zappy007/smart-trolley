@@ -6,19 +6,28 @@ import { who, startOfDay } from './util.ts';
 const READY = ['available', 'kitting', 'in_use', 'returning'];
 const _d = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
-export async function checkRules(q: Q, b: any) {
+/** "Restrict operations by assigned location": non-admins with a location list may only act in those locations. */
+export async function locationBlocked(q: Q, user: any, area: string) {
+  if (!user || user.role === 'admin' || !Array.isArray(user.areas) || !user.areas.length) return false;
+  return (await one(q, `SELECT value FROM settings WHERE key='restrict_location'`))?.value === true && !user.areas.includes(area);
+}
+
+export async function checkRules(q: Q, b: any, user?: any) {
   const a = await one(q, 'SELECT * FROM assets WHERE id=$1', [b.asset_id]);
   const COMPAT: Record<string, string[]> = (await one(q, `SELECT value FROM settings WHERE key='compat'`))?.value || {};
+  const set = async (k: string, d: boolean) => { const v = (await one(q, `SELECT value FROM settings WHERE key=$1`, [k]))?.value; return v === undefined ? d : v === true; };
+  const enfRoutes = await set('enforce_routes', true), enfCompat = await set('enforce_compat', true), restrict = await set('restrict_location', false);
   const cap = Number((await one(q, `SELECT value FROM settings WHERE key='capacity_warn_pct'`))?.value ?? 90);
   const res: { level: 'PASS' | 'WARN' | 'BLOCK'; text: string }[] = [];
   if (!a) return { results: [{ level: 'BLOCK', text: 'Unknown trolley / bin ID' }], block: true };
   const route = await one(q, 'SELECT * FROM routes WHERE from_area=$1 AND to_area=$2', [a.area_id, b.to_area]);
   const to = await one(q, 'SELECT name FROM areas WHERE id=$1', [b.to_area]);
   res.push(!to ? { level: 'BLOCK', text: 'Choose a destination' }
-    : route?.allowed ? { level: 'PASS', text: `Route ${a.area_id} → ${b.to_area} is allowed` } : { level: 'BLOCK', text: `Route ${a.area_id} → ${b.to_area} is not allowed` });
+    : route?.allowed || !enfRoutes ? { level: 'PASS', text: enfRoutes ? `Route ${a.area_id} → ${b.to_area} is allowed` : 'Route check is switched off in Plant rules' } : { level: 'BLOCK', text: `Route ${a.area_id} → ${b.to_area} is not allowed` });
+  if (restrict && user && user.role !== 'admin' && Array.isArray(user.areas) && user.areas.length && !user.areas.includes(a.area_id)) res.push({ level: 'BLOCK', text: `You are not assigned to location ${a.area_id}` });
   res.push(READY.includes(a.status) ? { level: 'PASS', text: `Asset status “${a.status}” can depart` } : { level: 'BLOCK', text: `Asset is “${a.status}” and cannot be moved` });
   const prod = b.part_no ? await one(q, 'SELECT * FROM products WHERE part_no=$1', [b.part_no]) : null;
-  if (prod) res.push((COMPAT[a.subtype] || []).includes(prod.category) ? { level: 'PASS', text: `Type “${a.subtype}” is compatible with “${prod.category}”` } : { level: 'BLOCK', text: `Type “${a.subtype}” cannot carry “${prod.category}”` });
+  if (prod && enfCompat) res.push((COMPAT[a.subtype] || []).includes(prod.category) ? { level: 'PASS', text: `Type “${a.subtype}” is compatible with “${prod.category}”` } : { level: 'BLOCK', text: `Type “${a.subtype}” cannot carry “${prod.category}”` });
   const pct = Math.round(((Number(b.qty) || 0) / a.capacity) * 100);
   if (pct > 100) res.push({ level: 'BLOCK', text: `Over capacity: ${b.qty} of ${a.capacity}` });
   else if (pct > cap) res.push({ level: 'WARN', text: `Capacity above ${cap}%. Check the load is secure` });
@@ -48,9 +57,9 @@ export function movementRoutes(app: any, db: any) {
   // Screen 04: outbound
   app.get('/api/destinations', async () => all(db, `SELECT id,name,kind FROM areas WHERE kind<>'maintenance' AND id NOT IN ('KITTING','MAINT') ORDER BY sort`));
   app.get('/api/products', async () => all(db, 'SELECT * FROM products ORDER BY part_no'));
-  app.post('/api/outbound/check', async (req: any) => { const { asset, ...r } = await checkRules(db, req.body); return r; });
+  app.post('/api/outbound/check', async (req: any) => { const { asset, ...r } = await checkRules(db, req.body, req.user); return r; });
   app.post('/api/outbound', async (req: any, reply: any) => {
-    const b = req.body, c = await checkRules(db, b);
+    const b = req.body, c = await checkRules(db, b, req.user);
     if (c.block) return reply.code(422).send({ error: 'Blocked by plant rules', ...c, asset: undefined });
     const a = c.asset, wantApproval = c.needsApproval, st = wantApproval ? 'awaiting_approval' : 'in_transit';
     const m = await one(db, `INSERT INTO movements(asset_id,kind,from_area,to_area,to_detail,part_no,batch,qty,status,departed_at,expected_at,departed_by,rule_results)

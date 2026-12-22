@@ -8,7 +8,7 @@ const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
 const ago = (h: number) => new Date(Date.now() - h * 3600e3);
 
 const SETTINGS: Record<string, any> = {
-  plant_name: 'Plant 01', qty_tolerance_pct: 2, qty_reject_pct: 10, capacity_warn_pct: 90, no_move_hours: 48, in_transit_limit: 60, health_target: '07:30',
+  plant_name: 'Plant 01', qty_tolerance_pct: 2, qty_reject_pct: 10, capacity_warn_pct: 90, no_move_hours: 48, in_transit_limit: 60, health_target: '07:30', enforce_routes: true, enforce_compat: true, restrict_location: false,
   kanban_limits: { kitting: 15, transit: 70, in_use: 230, return: 20, repair: 12, acceptance: 6, hold: 4 },
   compat: { Kitting: ['Sub-assembly', 'Raw material'], 'WIP rack': ['Sub-assembly', 'Finished goods'], 'FG cart': ['Finished goods'], Bin: ['Sub-assembly', 'Raw material', 'Finished goods'] },
   sla_hours: { critical: 4, high: 8, medium: 24, low: 72 },

@@ -22,6 +22,12 @@ import Import from './Import';
 import Settings from './Settings';
 import Audit from './Audit';
 import Login from './Login';
+import Overdue from './Overdue';
+import Approvals from './Approvals';
+import Movements from './Movements';
+import Products from './Products';
+import Setup from './Setup';
+import Readers from './Readers';
 import { useLive } from './live';
 import { getToken, setToken, jget, queueSize, flushQueue } from './api';
 
@@ -38,10 +44,10 @@ const Icon = ({ n }: { n: string }) => <svg className="ic" viewBox="0 0 24 24"><
 type Item = [string, string, string, string[]?];   // id, label, icon, roles allowed (undefined = all)
 const ADM = ['admin'], SUP = ['admin', 'supervisor'];
 const groups: [string, Item[]][] = [
-  ['MONITOR', [['overview', 'Overview', 'overview'], ['kanban', 'Kanban board', 'kanban'], ['fleet', 'Trolley fleet', 'fleet']]],
-  ['OPERATE', [['scan', 'Scan trolley / bin', 'scan'], ['move', 'Outbound · Move', 'move'], ['inbound', 'Inbound · Receipt', 'inbound'], ['health', 'Daily health check', 'check'], ['ng', 'NG feedback', 'ng'], ['maint', 'Maintenance', 'tool']]],
+  ['MONITOR', [['overview', 'Overview', 'overview'], ['kanban', 'Kanban board', 'kanban'], ['fleet', 'Trolley fleet', 'fleet'], ['overdue', 'Overdue trolleys / bins', 'ng']]],
+  ['OPERATE', [['scan', 'Scan trolley / bin', 'scan'], ['move', 'Outbound · Move', 'move'], ['inbound', 'Inbound · Receipt', 'inbound'], ['approvals', 'Approvals', 'check'], ['history', 'Movement history', 'report'], ['products', 'Products & materials', 'fleet'], ['health', 'Daily health check', 'check'], ['ng', 'NG feedback', 'ng'], ['maint', 'Maintenance', 'tool']]],
   ['ANALYSE', [['reports', 'Reports', 'report']]],
-  ['ADMIN', [['add', 'Add trolley / bin', 'add', SUP], ['import', 'Data import', 'upload', SUP], ['settings', 'Settings', 'cog', ADM], ['audit', 'Audit log', 'audit', ADM]]],
+  ['ADMIN', [['setup', 'Plant setup', 'cog', SUP], ['add', 'Add trolley / bin', 'add', SUP], ['readers', 'Readers & tags', 'scan', SUP], ['import', 'Data import', 'upload', SUP], ['settings', 'Settings', 'cog', ADM], ['audit', 'Audit log', 'audit', ADM]]],
 ];
 const shift = () => { const h = new Date().getHours(); return h >= 6 && h < 14 ? 'A · 06–14' : h >= 14 && h < 22 ? 'B · 14–22' : 'C · 22–06'; };
 const parse = () => { const [page, ...r] = (location.hash.slice(1) || 'overview').split('/'); return { page, arg: r.join('/') }; };
@@ -69,6 +75,7 @@ function App() {
   const page = r.page;
   const view = ({
     overview: <Overview />, kanban: <Kanban />, fleet: <Fleet canAdd={ok(['', '', '', SUP])} />, scan: <Scan arg={r.arg} />, move: <Outbound />, inbound: <Inbound />, health: <Health role={role} />,
+    overdue: <Overdue />, approvals: <Approvals role={role} />, history: <Movements />, products: <Products />, setup: <Setup />, readers: <Readers />,
     ng: <Tickets mode="ng" role={role} />, maint: <Tickets mode="pm" role={role} />, reports: <Reports />, add: <Add />, import: <Import cfg={cfg} />, settings: <Settings cfg={cfg} />, audit: <Audit />,
   } as Record<string, any>)[page] ?? <Overview />;
   const allowedPage = groups.flatMap(([, it]) => it).find((it) => it[0] === page);

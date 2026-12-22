@@ -19,12 +19,14 @@ export function verify(t?: string) {
 }
 
 // [methods, path, roles allowed]. First match wins. Anything not listed: any logged-in role may do it.
+export const MIN_PW = Number(process.env.MIN_PASSWORD_LENGTH) || 4;   // set 12 in production
 const RULES: [string, RegExp, string[]][] = [
   ['ANY', /^\/api\/(audit|users|admin)/, ['admin']],
-  ['W', /^\/api\/(upload|settings|routes|rejection-codes|pm\/generate)/, ['admin', 'supervisor']],
+  ['W', /^\/api\/(upload|settings|routes|rejection-codes|pm\/generate|readers|products|areas)/, ['admin', 'supervisor']],
   ['POST', /^\/api\/assets$/, ['admin', 'supervisor']], ['PATCH', /^\/api\/assets\//, ['admin', 'supervisor']],
   ['POST', /^\/api\/assets\/[^/]+\/(commission|release)/, ['admin', 'supervisor', 'qc']],
-  ['POST', /^\/api\/movements\/\d+\/approve/, ['admin', 'supervisor']],
+  ['POST', /^\/api\/assets\/[^/]+\/tag$/, ['admin', 'supervisor']],
+  ['POST', /^\/api\/movements\/\d+\/(approve|reject)/, ['admin', 'supervisor']],
   ['POST', /^\/api\/tickets\/\d+\/release/, ['admin', 'supervisor', 'qc']],
   ['POST', /^\/api\/tickets\/\d+\/(assign|start|repaired|test|waiting)/, ['admin', 'supervisor', 'repair']],
   ['POST', /^\/api\/tickets\/\d+\/(accept|reopen|close)/, ['admin', 'supervisor', 'operator', 'qc']],
@@ -44,10 +46,13 @@ export function authRoutes(app: any, db: Q) {
     if (!AUTH_ON) { req.user = { id: 0, name: 'operator', role: 'admin' }; return; }
     const p = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
     if (!p) return reply.code(401).send({ error: 'Login required' });
+    const u = await one(db, 'SELECT id,name,role,areas FROM users WHERE id=$1 AND active', [p.id]);
+    if (!u) return reply.code(401).send({ error: 'Account is deactivated. Sign in again' });
+    p.role = u.role; p.name = u.name; p.areas = u.areas || [];
     if (!allowed(req.method, url, p.role)) return reply.code(403).send({ error: `Role “${p.role}” is not allowed to do this` });
     req.user = p;
   });
-  app.get('/api/config', async () => ({ plant: (await one(db, `SELECT value FROM settings WHERE key='plant_name'`))?.value ?? 'Plant 01', demo: DEMO, authRequired: AUTH_ON }));
+  app.get('/api/config', async () => ({ plant: (await one(db, `SELECT value FROM settings WHERE key='plant_name'`))?.value ?? 'Plant 01', demo: DEMO, authRequired: AUTH_ON, minPassword: MIN_PW }));
   app.get('/api/auth/demo-users', async (_: any, r: any) => DEMO ? all(db, 'SELECT username,name,role FROM users WHERE active ORDER BY id') : r.code(404).send({ error: 'Not available' }));
   app.post('/api/auth/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req: any, reply: any) => {
     const u = await one(db, 'SELECT * FROM users WHERE username=$1 AND active', [String(req.body?.username || '').toLowerCase()]);
@@ -57,15 +62,17 @@ export function authRoutes(app: any, db: Q) {
   });
   app.get('/api/auth/me', async (req: any) => req.user);
   app.get('/api/staff', async () => all(db, `SELECT name,role FROM users WHERE active AND role IN ('repair','supervisor','admin') ORDER BY name`));
-  app.get('/api/users', async () => all(db, 'SELECT id,username,name,role,active FROM users ORDER BY id'));
+  app.get('/api/users', async () => all(db, 'SELECT id,username,name,role,active,areas FROM users ORDER BY id'));
   app.post('/api/users', async (req: any, reply: any) => {
     const b = req.body; if (!b.username || !b.name || !b.pin || !['admin', 'supervisor', 'operator', 'repair', 'qc', 'viewer'].includes(b.role)) return reply.code(422).send({ error: 'username, name, pin and a valid role are required' });
-    if (String(b.pin).length < 4) return reply.code(422).send({ error: 'PIN must be at least 4 digits' });
+    if (String(b.pin).length < MIN_PW) return reply.code(422).send({ error: `Password must be at least ${MIN_PW} characters` });
     try { return await one(db, 'INSERT INTO users(username,name,role,pin_hash) VALUES($1,$2,$3,$4) RETURNING id,username,name,role,active', [b.username.toLowerCase(), b.name, b.role, hashPin(b.pin)]); }
     catch { return reply.code(409).send({ error: 'Username already exists' }); }
   });
-  app.put('/api/users/:id', async (req: any) => {
+  app.put('/api/users/:id', async (req: any, reply: any) => {
     const b = req.body;
+    if (b.pin && String(b.pin).length < MIN_PW) return reply.code(422).send({ error: `Password must be at least ${MIN_PW} characters` });
+    if (Array.isArray(b.areas)) await db.query('UPDATE users SET areas=$2 WHERE id=$1', [req.params.id, JSON.stringify(b.areas)]);
     if (b.pin) await db.query('UPDATE users SET pin_hash=$2 WHERE id=$1', [req.params.id, hashPin(b.pin)]);
     if (b.role) await db.query('UPDATE users SET role=$2 WHERE id=$1', [req.params.id, b.role]);
     if (b.active !== undefined) await db.query('UPDATE users SET active=$2 WHERE id=$1', [req.params.id, !!b.active]);

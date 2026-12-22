@@ -4,7 +4,7 @@ const BASE = process.env.BASE || 'http://localhost:4000';
 let pass = 0, fail = 0; const bad: string[] = [];
 const ok = (c: any, name: string, extra?: any) => { if (c) pass++; else { fail++; bad.push(name + (extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 200) : '')); } };
 const tok: Record<string, string> = {};
-process.on('uncaughtException', (e) => { console.log(`\n${pass} passed, ${fail} failed, then crashed: ${e.message}`); if (bad.length) console.log('FAILED so far:\n - ' + bad.join('\n - ')); process.exit(1); });
+process.on('uncaughtException', (e) => { console.log(`\n${pass} passed, ${fail} failed, then crashed: ${e.stack}`); if (bad.length) console.log('FAILED so far:\n - ' + bad.join('\n - ')); process.exit(1); });
 async function call(method: string, url: string, body?: any, as = 'admin', headers: any = {}) {
   const r = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', ...(tok[as] ? { authorization: 'Bearer ' + tok[as] } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text(); let j: any = t; try { j = JSON.parse(t); } catch {} return { s: r.status, j, h: r.headers };
@@ -121,7 +121,7 @@ for (const fmt of ['xlsx', 'csv']) { const x = await fetch(`${BASE}/api/export/a
 async function upload(ds: string, csv: string, as = 'supervisor') { const fd = new FormData(); fd.append('file', new Blob([csv]), 'x.csv'); const x = await fetch(`${BASE}/api/upload/${ds}`, { method: 'POST', headers: { authorization: 'Bearer ' + tok[as] }, body: fd }); return { s: x.status, j: await x.json() }; }
 ok((await upload('assets', 'type\ntrolley', 'operator')).s === 403, 'operator cannot import');
 r = await upload('areas', 'id,name,kind,min_stock\nPACKING,Packing,area,8\n,bad,area,1'); ok(r.s === 200 && r.j.created === 1 && r.j.failed === 1, 'import areas partial', r.j);
-r = await upload('products', 'part_no,name,category,units_per_container\nP-9001,Widget,Sub-assembly,10\nP-9002,,Sub-assembly,5'); ok(r.j.created === 1 && r.j.failed === 1, 'import products', r.j);
+r = await upload('products', 'part_no,name,category,units_per_container\nP-NEW1,Widget,Sub-assembly,10\nP-9002,,Sub-assembly,5'); ok(r.j.created === 1 && r.j.failed === 1, 'import products', r.j);
 const csv = 'id,type,subtype,area,capacity,tag,pm_interval_days\nTR-9001,trolley,Kitting,PACKING,12,E200-9001,30\nTR-9002,trolley,Kitting,NOWHERE,12,E200-9002,30\nTR-9003,drone,Kitting,STORES,12,E200-9003,30\n,bin,Bin,STORES,40,,30';
 r = await upload('assets', csv); ok(r.j.created === 2 && r.j.failed === 2 && r.j.errors.length === 2, 'import assets validates rows', r.j);
 r = await upload('assets', csv); ok(r.j.updated === 1 && r.j.created === 1, 'reimport updates not duplicates', r.j);
@@ -150,6 +150,72 @@ await new Promise<void>((res) => { const w = new WebSocket(BASE.replace('http', 
   w.on('message', (m: any) => { const d = JSON.parse(m.toString()); if (d.type === 'changed' && !got) { got = true; ok(d.topics.includes('tickets'), 'websocket pushes changes', d); w.close(); res(); } });
   w.on('open', () => setTimeout(() => post('/api/tickets', { asset_id: pend[3].id, severity: 'minor' }, 'operator'), 300)); setTimeout(() => { if (!got) { ok(false, 'websocket timeout'); res(); } }, 4000); });
 await new Promise<void>((res) => { const w = new WebSocket(BASE.replace('http', 'ws') + '/ws'); w.on('close', () => { ok(true, 'websocket without token is closed'); res(); }); w.on('error', () => { ok(true, 'ws rejected'); res(); }); setTimeout(res, 3000); });
+
+
+// ---------- plant setup: locations, products, readers, tags
+const n_loc = await post('/api/areas', { id: 'pack-1', name: 'Packing 1', zone: 'Production', min_stock: 3 }); ok(n_loc.s === 200 && n_loc.j.id === 'PACK-1', 'create location', n_loc.j);
+ok((await post('/api/areas', { id: 'PACK-1', name: 'x' })).s === 409, 'duplicate location rejected');
+ok((await post('/api/areas', { id: 'X1', name: 'x' }, 'operator')).s === 403, 'operator cannot create location');
+ok((await get('/api/routes')).j.some((r: any) => r.from_area === 'PACK-1' && r.to_area === 'STORES'), 'routes created for new location');
+const n_pr = await post('/api/products', { part_no: 'P-SETUP1', name: 'Widget', category: 'Raw material', unit: 'kg', customer: 'ACME' }); ok(n_pr.s === 200 && n_pr.j.customer === 'ACME' && n_pr.j.unit === 'kg', 'create product', n_pr.j);
+ok((await post('/api/products', { part_no: 'P-SETUP1', name: 'dup' })).s === 409, 'duplicate product rejected');
+ok((await call('PUT', '/api/products/P-SETUP1', { name: 'Widget 2', category: 'Raw material' })).j.name === 'Widget 2', 'edit product');
+const n_rd = await post('/api/readers', { id: 'gate-1', name: 'Gate 1', area_id: 'PACK-1' }); ok(n_rd.s === 200 && n_rd.j.id === 'GATE-1', 'create reader', n_rd.j);
+ok((await post('/api/readers', { id: 'GATE-1', name: 'x', area_id: 'PACK-1' })).s === 409, 'duplicate reader rejected');
+const n_asN = (await get('/api/assets?limit=1&status=available')).j.rows[0];
+ok((await post(`/api/assets/${n_asN.id}/tag`, { tag: 'E200-NEW-0001' }, 'supervisor')).s === 200, 'assign tag');
+const n_other = (await get('/api/assets?limit=2&status=available')).j.rows.find((r: any) => r.id !== n_asN.id);
+ok((await post(`/api/assets/${n_other.id}/tag`, { tag: 'E200-NEW-0001' })).s === 409, 'tag cannot be on two assets');
+ok((await get('/api/tags/recent')).j[0]?.tag === 'E200-NEW-0001', 'tag assignment is listed');
+const n_ing = await call('POST', '/api/ingest/scan', { events: [{ event_id: 'rd1', reader_id: 'GATE-1', tag: 'E200-NEW-0001' }] }, 'none', { 'x-api-key': 'demo-reader-key' }); ok(n_ing.j.accepted === 1 && n_ing.j.moved === 1, 'reader without area uses reader location', n_ing.j);
+ok((await get('/api/readers')).j[0].last_seen, 'reader last_seen updated');
+await call('PUT', '/api/readers/GATE-1', { active: false }); const n_ing2 = await call('POST', '/api/ingest/scan', { events: [{ event_id: 'rd2', reader_id: 'GATE-1', tag: 'E200-NEW-0001' }] }, 'none', { 'x-api-key': 'demo-reader-key' }); ok(n_ing2.j.invalid?.length === 1, 'disabled reader ignored', n_ing2.j);
+
+// ---------- rule switches + location permissions
+const n_mv = (await get('/api/assets?limit=1&status=available&area=STORES')).j.rows[0];
+const n_blockedRoute = (await get('/api/routes')).j.find((r: any) => r.from_area === 'STORES' && r.to_area === 'FG');
+await call('PUT', '/api/routes', { from_area: 'STORES', to_area: 'FG', allowed: false, needs_approval: false, travel_min: 25 });
+const n_chk1 = (await post('/api/outbound/check', { asset_id: n_mv.id, to_area: 'FG', qty: 1 })).j; ok(n_chk1.block === true, 'STORES→FG blocked by route rule');
+ok((await call('PUT', '/api/settings', { enforce_routes: false })).s === 200, 'switch route rule off');
+const n_chk2 = (await post('/api/outbound/check', { asset_id: n_mv.id, to_area: 'FG', qty: 1 })).j; ok(n_chk2.block === false, 'route rule off lets the move through', n_chk2.results);
+await call('PUT', '/api/settings', { enforce_routes: true }); await call('PUT', '/api/routes', { from_area: 'STORES', to_area: 'FG', allowed: true, needs_approval: false, travel_min: 25 });
+ok((await call('PUT', '/api/settings', { enforce_routes: 'yes' })).s === 422, 'switch needs true/false');
+const n_opu = (await get('/api/users')).j.find((u: any) => u.username === 'operator'); await call('PUT', '/api/users/' + n_opu.id, { areas: ['ASSEMBLY'] }); await call('PUT', '/api/settings', { restrict_location: true });
+const n_chk3 = (await post('/api/outbound/check', { asset_id: n_mv.id, to_area: 'ASSEMBLY', qty: 1 }, 'operator')).j; ok(n_chk3.block === true && n_chk3.results.some((r: any) => /not assigned/.test(r.text)), 'operator blocked outside own location', n_chk3.results);
+ok((await post('/api/outbound/check', { asset_id: n_mv.id, to_area: 'ASSEMBLY', qty: 1 }, 'admin')).j.block === false, 'admin not restricted');
+await call('PUT', '/api/settings', { restrict_location: false });
+
+// ---------- users: password length, deactivate revokes session
+ok((await post('/api/users', { username: 'tmp1', name: 'Tmp', pin: '12', role: 'viewer' })).s === 422, 'short password rejected');
+const n_nu = await post('/api/users', { username: 'tmp1', name: 'Tmp', pin: '9999', role: 'operator' }); const n_tt = (await post('/api/auth/login', { username: 'tmp1', pin: '9999' }, 'none')).j.token; tok.tmp1 = n_tt;
+ok((await get('/api/overview', 'tmp1')).s === 200, 'new user can work');
+await call('PUT', '/api/users/' + n_nu.j.id, { active: false }); ok((await get('/api/overview', 'tmp1')).s === 401, 'deactivated user is signed out at once');
+
+// ---------- history, approvals, overdue, load verify, movement report
+const n_h = (await get('/api/movements?limit=5')).j; ok(n_h.rows.length === 5 && n_h.total > 100, 'movement history pages', n_h.total);
+ok((await get('/api/movements?status=received&limit=5')).j.rows.every((r: any) => r.status === 'received'), 'history filter by status');
+ok((await get('/api/movements?q=' + n_h.rows[0].asset_id)).j.rows.length >= 1, 'history search');
+const n_ofs = (await get('/api/assets?limit=3&status=available&area=STORES')).j.rows[1]; const n_ex = await post('/api/outbound', { asset_id: n_ofs.id, to_area: 'DISPATCH', qty: 0 });
+const n_ap = (await get('/api/approvals')).j; ok(n_ap.pending.length >= 1, 'approvals list pending', n_ex.j);
+ok((await post(`/api/movements/${n_ap.pending[0].id}/reject`, {})).s === 422, 'reject needs a reason');
+ok((await post(`/api/movements/${n_ap.pending[0].id}/reject`, { reason: 'not needed' }, 'supervisor')).j.status === 'rejected', 'supervisor rejects');
+ok((await post(`/api/movements/1/reject`, { reason: 'x' }, 'operator')).s === 403, 'operator cannot reject');
+const n_od = (await get('/api/overdue')).j; ok(n_od.overdue.length >= 5 && n_od.overdue[0].late_min > 0, 'overdue list', n_od.overdue.length);
+const n_ld = (await get('/api/assets?status=in_use&limit=1')).j.rows[0];
+const n_v1 = await post('/api/loads/verify', { asset_id: n_ld.id, part_no: n_ld.part_no, batch: n_ld.batch, result: 'accept' }); ok(n_v1.j.match === true, 'verify load matches', n_v1.j);
+ok((await post('/api/loads/verify', { asset_id: n_ld.id, part_no: 'WRONG', result: 'accept' })).s === 422, 'wrong part cannot be accepted');
+ok((await post('/api/loads/verify', { asset_id: n_ld.id, part_no: 'WRONG', result: 'hold' })).j.match === false, 'wrong part can be put on hold');
+ok((await get('/api/products/in-use')).j.length >= 1, 'parts in use');
+const n_mr = (await get('/api/reports/movements')).j; ok(n_mr.kpi.requested > 50 && n_mr.daily.length >= 1 && n_mr.kpi.mean_hours >= 0, 'movement report', n_mr.kpi);
+
+// ---------- import with column mapping and preview
+async function upl(path: string, csv: string, fields: any = {}) { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v as string); fd.append('file', new Blob([csv]), 'x.csv'); const r = await fetch(BASE + path, { method: 'POST', headers: { authorization: 'Bearer ' + tok.admin }, body: fd }); return { s: r.status, j: await r.json() }; }
+const n_cols = await upl('/api/upload/products/columns', 'Code,Description,Group\nP-7001,Bolt,Raw material\nP-7002,Nut,Raw material\n'); ok(n_cols.j.columns.length === 3 && n_cols.j.total === 2, 'columns detected', n_cols.j);
+const mapj = JSON.stringify({ part_no: 'Code', name: 'Description', category: 'Group' });
+const n_pv = await upl('/api/upload/products', 'Code,Description,Group\nP-7001,Bolt,Raw material\nP-7002,Nut,Raw material\n,Bad,x\n', { mapping: mapj, mode: 'preview' }); ok(n_pv.j.preview && n_pv.j.created === 2 && n_pv.j.failed === 1, 'preview counts rows', n_pv.j);
+ok((await get('/api/products')).j.every((p: any) => p.part_no !== 'P-7001'), 'preview writes nothing');
+const n_ap2 = await upl('/api/upload/products', 'Code,Description,Group\nP-7001,Bolt,Raw material\nP-7002,Nut,Raw material\n', { mapping: mapj }); ok(n_ap2.j.created === 2, 'apply with mapping', n_ap2.j);
+ok((await get('/api/products')).j.some((p: any) => p.part_no === 'P-7001'), 'mapped import saved');
 
 // ---------- reset
 ok((await post('/api/admin/reset-demo', {}, 'supervisor')).s === 403, 'only admin can reset'); ok((await post('/api/admin/reset-demo', {}, 'admin')).s === 200, 'reset demo');

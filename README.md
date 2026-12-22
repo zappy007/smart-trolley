@@ -23,7 +23,11 @@ To load demo data instead: `SEED_DEMO=1 DEMO_MODE=1`. To wipe an existing copy: 
 6. More than one app server: set `REDIS_URL` so live updates reach clients on every server. The app is otherwise stateless.
 
 ## Environment
-`DATABASE_URL` (Postgres; empty = embedded PGlite in `PGLITE_DIR`) · `PORT` · `WEB_DIR` · `AUTH_SECRET` · `AUTH_REQUIRED` (0 = no login) · `DEMO_MODE` · `DEMO_PIN` · `ADMIN_PIN` · `SEED_DEMO` · `INGEST_API_KEY` · `REDIS_URL` · `CORS_ORIGIN` · `RATE_LIMIT` · `LOG_LEVEL` · `TZ`
+`DATABASE_URL` (Postgres; empty = embedded PGlite in `PGLITE_DIR`) · `PORT` · `WEB_DIR` · `AUTH_SECRET` · `AUTH_REQUIRED` (0 = no login) · `DEMO_MODE` · `DEMO_PIN` · `ADMIN_PIN` · `SEED_DEMO` · `INGEST_API_KEY` · `REDIS_URL` · `CORS_ORIGIN` · `RATE_LIMIT` · `LOG_LEVEL` · `TZ` · `MIN_PASSWORD_LENGTH` (default 4; use 12 in production)
+
+## Screens
+Overview · Kanban · Trolley fleet · Overdue · Scan (camera or typed) · Outbound · Inbound · Approvals · Movement history · Products & materials (load verification) · Daily health check · NG feedback · Maintenance · Reports (PM and movement) · Plant setup (locations, products) · Add trolley / bin · Readers & tags · Data import (column mapping and preview) · Settings (thresholds, rule switches, compatibility, routes, users with locations, codes) · Audit log.
+Camera scanning needs the site to be served over https (Render and any normal reverse proxy are).
 
 ## Roles
 admin (everything) · supervisor (approvals, shift sign-off, add assets, import) · operator (moves, receipts, checks, accept repairs) · repair (assign/repair tickets) · qc (hold release, PM QA release) · viewer (read only). Rules: `backend/src/auth.ts`.
@@ -41,7 +45,7 @@ admin (everything) · supervisor (approvals, shift sign-off, add assets, import)
 - Every change is in the audit log (Admin › Audit log).
 
 ## Tests
-`cd backend && TEST_ROUTES=1 PGLITE_DIR=memory PORT=4060 npx tsx src/server.ts &` then `BASE=http://localhost:4060 npx tsx src/test.ts` (105 checks).
+`cd backend && TEST_ROUTES=1 PGLITE_DIR=memory PORT=4060 npx tsx src/server.ts &` then `BASE=http://localhost:4060 npx tsx src/test.ts` (147 checks).
 
 ## Known gaps
 No photo upload on defects. Offline mode queues writes but does not cache screens for reading. Tested on the embedded Postgres engine and the Redis relay in the build environment; run it once against your real PostgreSQL before go-live.

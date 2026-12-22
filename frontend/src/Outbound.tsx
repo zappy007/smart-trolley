@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLive } from './live';
 import Tabs from './Tabs';
 import { jpost, fmt } from './api';
+import { ScanButton } from './Camera';
 import { Header } from './ui';
 
 const hm = (t: string) => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
@@ -28,7 +29,7 @@ export default function Outbound() {
     <Tabs at="move" />
     <div className="two">
       <section><h3>Record departure</h3>
-        <label>Trolley / bin ID</label><input value={f.asset_id} onChange={(e) => set('asset_id', e.target.value.toUpperCase())} placeholder="TR-0003" />
+        <ScanButton onResult={(t) => set('asset_id', t.toUpperCase())} /><label>Trolley / bin ID</label><input value={f.asset_id} onChange={(e) => set('asset_id', e.target.value.toUpperCase())} placeholder="TR-0003" />
         <label>Destination</label><select value={f.to_area} onChange={(e) => set('to_area', e.target.value)}><option value="">Choose…</option>{dest?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <label>Product</label><select value={f.part_no} onChange={(e) => set('part_no', e.target.value)}><option value="">Choose…</option>{prods?.map((p) => <option key={p.part_no} value={p.part_no}>{p.part_no} · {p.name}</option>)}</select>
         <div className="row"><div><label>Batch</label><input value={f.batch} onChange={(e) => set('batch', e.target.value)} /></div><div><label>Quantity</label><input type="number" value={f.qty} onChange={(e) => set('qty', e.target.value)} /></div></div>

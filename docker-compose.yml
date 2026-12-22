@@ -11,6 +11,7 @@ services:
       SEED_DEMO: "0"          # 0 = start empty, load your data via Data import
       ADMIN_PIN: CHANGE-1234  # first admin login: user "admin"
       INGEST_API_KEY: CHANGE-reader-key
+      MIN_PASSWORD_LENGTH: "12"
       TZ: Asia/Kolkata        # plant time zone, shifts depend on it
       # REDIS_URL: redis://redis:6379   # only when running several app containers
     depends_on: [db]

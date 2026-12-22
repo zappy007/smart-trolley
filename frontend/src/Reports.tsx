@@ -5,7 +5,26 @@ import { Bar, Header, Stat } from './ui';
 
 const months = () => Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return d.toISOString().slice(0, 7); });
 const EXPORTS: [string, string][] = [['assets', 'All trolleys and bins'], ['movements', 'Movements · last 90 days'], ['tickets', 'Repair and PM tickets · last 180 days'], ['health', 'Daily health checks · last 90 days']];
+function MovementReport() {
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const [f, setF] = useState({ from: iso(new Date(Date.now() - 29 * 864e5)), to: iso(new Date()), type: '' });
+  const { data: r } = useLive<any>(`/api/reports/movements?from=${f.from}T00:00:00&to=${f.to}T23:59:59${f.type ? '&type=' + f.type : ''}`, ['movements']); const k = r?.kpi;
+  const max = Math.max(1, ...(r?.daily || []).map((d: any) => d.requested));
+  return (<>
+    <Header eyebrow="09 — Analyse" title="Movement report" sub="Departures, receipts and rejections for any period. Daily groups use UTC." actions={<button className="pri" onClick={() => window.print()}>Print / save as PDF</button>} />
+    <div className="filters"><label className="inl">From <input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label><label className="inl">To <input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+      <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="">All movements</option><option value="internal">Internal</option><option value="external">Outside plant</option><option value="return">Return</option></select></div>
+    {k && <><div className="tiles four"><Stat label="Requested" value={k.requested} /><Stat label="Received" value={k.received} c="var(--c1)" /><Stat label="Rejected" value={k.rejected} warn={k.rejected > 0} sub={`${k.hold} on hold`} /><Stat label="Mean request to receipt" value={k.requested ? `${k.mean_hours} h` : '—'} sub="includes time waiting for approval" /></div>
+    <div className="two"><section><h3>Per day</h3>{r.daily.map((d: any) => <div key={d.day} className="hl dayrow"><span>{d.day}</span><div className="pbar"><i style={{ width: (d.requested / max) * 100 + '%', background: 'var(--accent)' }} /></div><b>{d.requested}</b></div>)}{!r.daily.length && <p className="muted">No records yet.</p>}</section>
+    <section><h3>Busiest routes</h3><table><thead><tr><th>Route</th><th>Moves</th><th>Rejected</th></tr></thead><tbody>{r.routes.map((x: any) => <tr key={x.from_area + x.to_area}><td>{x.from_area} → {x.to_area}</td><td>{x.n}</td><td className={x.rejected ? 'red' : ''}>{x.rejected}</td></tr>)}</tbody></table>
+      {r.codes.length > 0 && <><h4>Rejection and deviation codes</h4><table><tbody>{r.codes.map((c: any) => <tr key={c.code}><td>{c.code}</td><td>{c.n}</td></tr>)}</tbody></table></>}</section></div></>}
+  </>);
+}
 export default function Reports() {
+  const [tab, setTab] = useState('pm');
+  return (<><div className="tabs"><a className={tab === 'pm' ? 'on' : ''} onClick={() => setTab('pm')}>PM report</a><a className={tab === 'mv' ? 'on' : ''} onClick={() => setTab('mv')}>Movement report</a></div>{tab === 'pm' ? <PmReport /> : <MovementReport />}</>);
+}
+function PmReport() {
   const [m, setM] = useState(months()[0]);
   const { data: r } = useLive<any>('/api/reports/pm?month=' + m, ['tickets']);
   const k = r?.kpi;

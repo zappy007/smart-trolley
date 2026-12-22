@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLive } from './live';
 import { fmt, go, jpost } from './api';
+import { ScanButton } from './Camera';
 import { Header, Pill, useToast } from './ui';
 import Defect from './Defect';
 
@@ -27,6 +28,7 @@ export default function Scan({ arg }: { arg?: string }) {
     <div className="two">
       <section><h3>Scan</h3>
         <label>Trolley / bin ID</label>
+        <div className="row"><ScanButton onResult={(t) => { setId(t); find(t); }} /></div>
         <div className="row"><input value={id} onChange={(e) => setId(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && find()} placeholder="e.g. TR-0003 or tag E200-3412-0003" autoFocus />
           <button className="pri" onClick={() => find()}>Find asset</button></div>
         {err && <p className="red">{err}</p>}
